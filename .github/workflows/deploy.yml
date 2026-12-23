@@ -1,0 +1,44 @@
+          sw.js
+          tesseract-core-lstm.js
+          tesseract-core-lstm.wasm
+          tesseract.min.js
+          worker.min.js
+          """.split())
+          LOGOS = {'icon-192.png': 'e7b75833781690c6b943a1975ba2d60afe048cbb7461c33e54daab810fbcacf8',
+                   'icon-512.png': '6ab2822a5c4d0310ef37ab8649670e5dbed7129fa07b0f73c8c3eb38bfe780b1'}
+          z = zipfile.ZipFile('release.zip')
+          names = [i.filename for i in z.infolist()]
+          for i in z.infolist():
+              n = i.orig_filename
+              assert not n.startswith('/') and '..' not in n.split('/') and '\\' not in n and ':' not in n, 'chemin interdit : ' + n
+              assert not stat.S_ISLNK(i.external_attr >> 16), 'lien symbolique : ' + n
+          assert len(names) == len(set(names)), 'entree en double'
+          assert set(names) == ALLOWED, 'inattendus : %s / manquants : %s' % (sorted(set(names) - ALLOWED), sorted(ALLOWED - set(names)))
+          assert sum(i.file_size for i in z.infolist()) < 30_000_000, 'archive trop volumineuse'
+          data = {n: z.read(n) for n in names}
+          sha = lambda n: hashlib.sha256(data[n]).hexdigest()
+          for n, expected in LOGOS.items():
+              assert sha(n) == expected, 'logo modifie : ' + n
+          m = json.loads(data['data/b2b_manifest.json'])
+          for n, f in m['files'].items():
+              p = f['path'].removeprefix('./')
+              assert p in ALLOWED and sha(p) == f['sha256'], 'SHA-256 non conforme : ' + n
+          ids = [r['overture_id'] for p in ('data/b2b_casablanca.json', 'b2b_review.json') for r in json.loads(data[p])['records']]
+          assert len(ids) == len(set(ids)) == 1368, 'il faut 1368 fiches uniques'
+          for p in ('index.html', 'sw.js', 'b2b-discovery.js'):
+              t = data[p].decode()
+              for bad in ('isuzu-terrain-', 'isuzu-google-maps', 'fieldprospecting-last-backup', "'fp-recent'", 'fp3-b2b-'):
+                  assert bad not in t, p + ' : cle partagee avec 2.9.2 : ' + bad
+          for n, b in data.items():
+              out = pathlib.Path('site', n)
+              out.parent.mkdir(parents=True, exist_ok=True)
+              out.write_bytes(b)
+          print('Controles OK')
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
