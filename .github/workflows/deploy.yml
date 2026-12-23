@@ -1,3 +1,56 @@
+# À placer dans .github/workflows/deploy.yml du dépôt de TEST uniquement
+name: Deploy test depuis release.zip
+on:
+  push:
+    branches: [main]
+    paths: [release.zip]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Jamais depuis le compte qui heberge la 2.9.2
+    if: github.repository_owner != 'benachir-svj'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Controler puis extraire
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, stat, zipfile, pathlib
+          ALLOWED = set("""
+          CHANGELOG.md
+          CHANGELOG_3.0.0.md
+          CHANGELOG_3.0.0_RC2.md
+          LICENSES.txt
+          RAPPORT_LICENCES_ET_CONFIDENTIALITE.md
+          RAPPORT_RC4.md
+          RAPPORT_RC5.md
+          RAPPORT_TESTS_3.0.0.md
+          RAPPORT_TESTS_3.0.0_RC3.md
+          README.txt
+          Raccourci_Safari.txt
+          annuaires.html
+          b2b-discovery.css
+          b2b-discovery.js
+          b2b_review.json
+          data/b2b_casablanca.json
+          data/b2b_manifest.json
+          data/rapport_comparatif_v2_2_vs_v2_2_1.json
+          eng.traineddata
+          icon-192.png
+          icon-512.png
+          index.html
+          leaflet-loader.js
+          manifest.webmanifest
           sw.js
           tesseract-core-lstm.js
           tesseract-core-lstm.wasm
@@ -41,4 +94,3 @@
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
-
