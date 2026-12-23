@@ -74,8 +74,8 @@ jobs:
           tesseract.min.js
           worker.min.js
           """.split())
-          LOGOS = {'icon-192.png': 'e7b75833781690c6b943a1975ba2d60afe048cbb7461c33e54daab810fbcacf8',
-                   'icon-512.png': '6ab2822a5c4d0310ef37ab8649670e5dbed7129fa07b0f73c8c3eb38bfe780b1'}
+          LOGOS = {'icon-192.png': '502b99686d0ab8a981cd08c1ab8f1abf7577772bca264815ef92b509e0e2d0b2',
+                   'icon-512.png': '30de15a79bf40708ed49d36092b4d64a3922be85d74a41f27c3d37d20dccc803'}
           z = zipfile.ZipFile(archive)
           names = [i.filename for i in z.infolist()]
           for i in z.infolist():
