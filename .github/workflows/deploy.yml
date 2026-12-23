@@ -1,10 +1,14 @@
-# À placer dans .github/workflows/deploy.yml du dépôt de TEST uniquement
-name: Deploy test depuis release.zip
+name: Deploy test depuis archive versionnee
 on:
   push:
     branches: [main]
-    paths: [release.zip]
+    paths: ['release-rc*.zip']
   workflow_dispatch:
+    inputs:
+      archive:
+        description: 'Archive a deployer (release-rc6.zip, etc.)'
+        required: true
+        type: string
 permissions:
   contents: read
   pages: write
@@ -14,18 +18,31 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    # Jamais depuis le compte qui heberge la 2.9.2
-    if: github.repository_owner != 'benachir-svj'
+    if: github.repository == 'fp-test-benachir/Field-Prospecting-Test'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Controler puis extraire
         run: |
           python3 - <<'PY'
-          import hashlib, json, stat, zipfile, pathlib
+          import hashlib, json, stat, zipfile, pathlib, os, re, subprocess
+          event = json.loads(pathlib.Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          pattern = r'release-rc[1-9][0-9]*\.zip'
+          if os.environ['GITHUB_EVENT_NAME'] == 'workflow_dispatch':
+              archive = event['inputs']['archive']
+          else:
+              changed = subprocess.check_output(['git', 'diff', '--name-only', '--diff-filter=AM', event['before'], event['after']], text=True).splitlines()
+              candidates = [p for p in changed if re.fullmatch(pattern, p)]
+              assert len(candidates) == 1, 'Televerser exactement une archive versionnee'
+              archive = candidates[0]
+          assert re.fullmatch(pattern, archive), 'Nom archive interdit'
+          assert pathlib.Path(archive).is_file(), 'Archive absente'
+          print('Archive selectionnee :', archive)
           ALLOWED = set("""
           CHANGELOG.md
           CHANGELOG_3.0.0.md
@@ -59,7 +76,7 @@ jobs:
           """.split())
           LOGOS = {'icon-192.png': 'e7b75833781690c6b943a1975ba2d60afe048cbb7461c33e54daab810fbcacf8',
                    'icon-512.png': '6ab2822a5c4d0310ef37ab8649670e5dbed7129fa07b0f73c8c3eb38bfe780b1'}
-          z = zipfile.ZipFile('release.zip')
+          z = zipfile.ZipFile(archive)
           names = [i.filename for i in z.infolist()]
           for i in z.infolist():
               n = i.orig_filename
